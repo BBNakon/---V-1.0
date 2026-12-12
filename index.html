@@ -982,6 +982,22 @@
         </div>
       </div>
 
+      <!-- ส่วนแสดงโค้ด Code.gs สำหรับเชื่อมต่อ Google Apps Script -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <div>
+            <h3 class="panel-title">⚙️ โค้ด Google Apps Script (Code.gs) สำหรับหลังบ้าน Google Sheet</h3>
+            <div style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">
+              สคริปต์สมบูรณ์สำหรับเชื่อมโยง Google Sheets ID: <code>1-55gRLr3YllBIhkA__GZ_YOaiS8hDswtQZTIeuGwU88</code>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="copyCodeGs()">
+            📋 คัดลอกโค้ด Code.gs ทั้งหมด
+          </button>
+        </div>
+        <pre class="code-container" id="codeGsBlock"></pre>
+      </div>
+
       <div class="panel-card">
         <div class="panel-header">
           <h3 class="panel-title">🗂️ โครงสร้างคอลัมน์ทั้งหมด 36 ตัวแปร (สร้างอัตโนมัติผ่าน setupSheet() ใน Code.gs)</h3>
@@ -1131,22 +1147,63 @@
       fetchFromGAS();
     }
 
+    // ฟังก์ชันช่วยสกัดและตรวจสอบวันที่รองรับทั้งรูปแบบ YYYY-MM-DD และ DD/MM/YYYY
+    function parseDateParts(dateStr) {
+      if (!dateStr) return { day: '', month: '' };
+      const clean = dateStr.trim();
+      
+      // รูปแบบ YYYY-MM-DD
+      let match = clean.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
+      if (match) {
+        const y = match[1];
+        const m = match[2];
+        const d = match[3];
+        return { day: `${y}-${m}-${d}`, month: `${y}-${m}` };
+      }
+      
+      // รูปแบบ DD/MM/YYYY
+      match = clean.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+      if (match) {
+        const d = match[1].padStart(2, '0');
+        const m = match[2].padStart(2, '0');
+        const y = match[3];
+        return { day: `${y}-${m}-${d}`, month: `${y}-${m}` };
+      }
+      
+      // พยายามใช้ Date ของเบราว์เซอร์
+      try {
+        const parsed = new Date(clean);
+        if (!isNaN(parsed.getTime())) {
+          const y = parsed.getFullYear();
+          const m = String(parsed.getMonth() + 1).padStart(2, '0');
+          const d = String(parsed.getDate()).padStart(2, '0');
+          return { day: `${y}-${m}-${d}`, month: `${y}-${m}` };
+        }
+      } catch(e) {}
+      
+      const sliced = clean.slice(0, 10);
+      return { day: sliced, month: clean.slice(0, 7) };
+    }
+
     function normalizeRecord(row) {
       const clean = {};
       EXPECTED_COLUMNS.forEach(c => {
         clean[c.key] = row[c.key] !== undefined && row[c.key] !== null ? String(row[c.key]).trim() : '';
       });
-      const tdateStr = clean.tdate || '';
-      // Extract YYYY-MM-DD safely
-      let dayPart = '';
-      if (tdateStr.length >= 10) {
-        dayPart = tdateStr.slice(0, 10);
-      }
-      clean.tdate_day = dayPart;
-      clean.tdate_month = dayPart ? dayPart.slice(0, 7) : '';
-      clean.gross_prem_num = parseFloat(String(clean.gross_prem).replace(/,/g, '')) || 0;
-      clean.sum_insure_num = parseFloat(String(clean.sum_insure).replace(/,/g, '')) || 0;
-      clean.rtn_prem_num = parseFloat(String(clean.rtn_prem).replace(/,/g, '')) || 0;
+      
+      // ประมวลผลวันที่อย่างละเอียด
+      const dates = parseDateParts(clean.tdate);
+      clean.tdate_day = dates.day;
+      clean.tdate_month = dates.month;
+      
+      // ตรวจสอบและแปลงตัวเลขอย่างปลอดภัย
+      const rawGross = clean.gross_prem || '0';
+      const rawSum = clean.sum_insure || '0';
+      const rawRtn = clean.rtn_prem || '0';
+      
+      clean.gross_prem_num = parseFloat(rawGross.replace(/,/g, '')) || 0;
+      clean.sum_insure_num = parseFloat(rawSum.replace(/,/g, '')) || 0;
+      clean.rtn_prem_num = parseFloat(rawRtn.replace(/,/g, '')) || 0;
       return clean;
     }
 
